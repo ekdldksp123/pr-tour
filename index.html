@@ -37,6 +37,29 @@ details{margin:10px 0 20px;background:#f3f8f4;padding:10px;border-radius:10px}
 summary{cursor:pointer;color:#115745}
 footer span,section p{font-size:14px;color:#50665d}
 @media(max-width:850px){main{grid-template-columns:1fr}footer span{display:none}body{padding:18px 4vw}article{min-height:0}header b{font-size:17px}}
+
+.edge{position:relative;display:grid;place-items:center;min-height:54px;padding:6px 0}
+.edge span{background:#f7faf7;padding:2px 6px;max-width:45%;border-radius:6px}
+.track{position:absolute;top:0;bottom:0;left:24%;width:2px;background:#9fcaba;color:#08705b}
+.track.second{left:76%}
+.track::before{content:"";position:absolute;bottom:0;left:-4px;border:5px solid transparent;border-bottom:0;border-top:6px solid}
+.track::after{content:"";position:absolute;left:-3px;top:0;width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #13997620;animation:flow 1.9s linear infinite}
+.second::after{animation-delay:-.45s}
+.api .track{left:9%}
+.api span{max-width:76%}
+.reverse .track{transform:rotate(180deg)}
+@keyframes flow{0%{top:0;opacity:0}15%,80%{opacity:1}100%{top:calc(100% - 9px);opacity:0}}
+@keyframes reveal{from{opacity:.25;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@keyframes focusNode{from{box-shadow:0 0 0 5px #13816430}to{box-shadow:0 0 0 0 transparent}}
+details[open] p{animation:reveal .35s ease-out}
+.node{animation:reveal .45s ease-out backwards}
+.map>.node{animation-delay:.1s}
+.map>.node:last-child{animation-delay:.2s}
+.node.active,.map[data-step="1"] .changed{animation:reveal .45s ease-out backwards,focusNode .8s .25s ease-out}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important}
+ .track::after{display:none}
+}
 </style>
 <header><b>PR 따라가기 · 가상 서점</b><select aria-label="예시 PR 선택"><option>#42 무료 배송 기준 수정</option><option>#57 품절 도서 제외</option><option>#81 검색 결과 역전 방지</option></select></header>
 <nav aria-label="단계"></nav>
@@ -114,15 +137,26 @@ function stage(j){
   put(put(parent,'div',m[n],'node '+cls),'span',m[n+1])
  }
  for(const n of [0,2])node(pair,n,[0,2].includes(step)?'active':'')
- put(map,'div','↘　 각각 호출　 ↙','edge')
+ map.dataset.step=step
+ function connect(label,api=false){
+  const line=put(map,'div','',api?'edge api'+(j===1?' reverse':''):'edge')
+  put(line,'i','','track')
+  if(!api)put(line,'i','','track second')
+  put(line,'span',label)
+ }
+ connect('각각 호출')
  node(map,4,step===4?'active':'changed')
- put(map,'div',(j===0?'주문서 → 주문 API':j===1?'추천 API → 웹 앱':'웹 앱 → 검색 API')+' · '+m[8],'edge')
+ connect((j===0?'주문서 → 주문 API':j===1?'추천 API → 웹 앱':'웹 앱 → 검색 API')+' · '+m[8],true)
  node(map,6,step===3?'active':'')
  put(box,'p',['두 화면에서 같은 현상이 나타나는 이유를 찾아보세요.','주황색으로 표시한 공통 코드가 이번 PR에서 바뀝니다.','초록색 두 화면에서 변경 결과를 모두 확인합니다.','화면과 API가 각각 맡는 일을 구분해 보세요.','가운데 함수의 처리 순서와 조건을 확인해 보세요.'][step])
 }
+const matchMediaSafe=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 function render(){
  const j=picker.selectedIndex
  stage(j)
+ if(!matchMediaSafe())for(const el of [panel,get('section')]){
+  el.animate?.([{opacity:.4},{opacity:1}],{duration:350})
+ }
  const quiz=step===5, data=tours[picker.selectedIndex][step]
  picker.hidden=quiz
  get('nav').replaceChildren(...['이유','변경','사용처','서비스','함수','설명'].map((label,i)=>{
