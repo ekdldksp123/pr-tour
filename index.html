@@ -46,6 +46,37 @@ footer span,section p{font-size:14px;color:#50665d}
 @media(prefers-reduced-motion:no-preference){.unit,details[open] p{animation:reveal .4s ease-out}}
 @media(min-width:851px){main{grid-template-columns:minmax(0, .8fr) minmax(0,1.2fr)}section{padding:20px}}
 @media(max-width:600px){section{padding:12px}.viewport:after{content:"좌우로 밀어 전체 지도 보기";display:block;font-size:12px;padding:4px}}
+.scene{display:grid;gap:16px;padding:24px 16px;background:radial-gradient(#c9dcd4 1px,transparent 1px) 0 0/16px 16px #f5f9f7;border-radius:14px}
+.tile{position:relative;border:1px solid #bdd1c7;border-radius:12px;background:white;padding:15px;overflow-wrap:anywhere}
+.tile strong{display:block;margin-top:4px;font-size:17px}
+.tile small{letter-spacing:0;line-height:1.5}
+.tile.bad{background:#fff2e9;border-color:#efba96}
+.bad small,.bad strong{color:#a13e18}
+.tile.good{background:#deefe7;border-color:#76ad94}
+.tile.edit{background:#fff4de;border-color:#e9ae66}
+.s0{padding-left:48px;position:relative}
+.s0:before{content:"";position:absolute;left:24px;top:19%;bottom:19%;border-left:2px dashed #80ae99}
+.s0 .tile:before{content:"";position:absolute;top:45%;left:-30px;background:#138164;width:12px;height:12px;border-radius:50%}
+.s0 .bad:before{background:#c75528}
+.s1,.s2{grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
+.s1 .edit,.s2 .edit,.fork{grid-column:1/-1;justify-self:center;min-width:56%}
+.s2{row-gap:0}
+.fork{min-width:0;width:calc(50% + 8px);height:36px;margin-top:32px;border:2px solid #138164;border-bottom:none;border-radius:10px 10px 0 0;position:relative}
+.fork:before{content:"";position:absolute;bottom:100%;left:50%;height:34px;border-left:2px solid #138164}
+.s4{gap:30px}
+.s4 .tile:not(:last-child):after{position:absolute;top:100%;left:50%;content:"↓";color:#087864}
+.replay{font-size:14px;padding:6px 12px;margin-top:14px}
+@keyframes splitIn{from{opacity:0;transform:translateX(var(--offset))}}
+@keyframes branchOut{from{clip-path:inset(-40px 50% 0)}to{clip-path:inset(-40px 0 0)}}
+@keyframes execute{0%{opacity:.35;transform:translateY(-6px)}55%{box-shadow:0 0 0 3px #36a576}100%{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .s0 .tile{animation:reveal .45s var(--delay) backwards}
+ .s1 .bad{--offset:18px;animation:splitIn .45s backwards}
+ .s1 .good{--offset:-18px;animation:splitIn .45s .45s backwards}
+ .fork{animation:branchOut .65s ease-out backwards}
+ .s2 .good{animation:reveal .4s .6s backwards}
+ .s4 .tile{animation:execute .8s var(--delay) backwards}
+}
 </style>
 <header><b>PR 따라가기 · 가상 서점</b><select aria-label="예시 PR 선택"><option>#42 무료 배송 기준 수정</option><option>#57 품절 도서 제외</option><option>#81 검색 결과 역전 방지</option></select></header>
 <nav aria-label="단계"></nav>
@@ -134,6 +165,41 @@ function stage(j){
  }
  const [pkg,route,services,event,consumer]=systems[j]
  put(box,'small','BOOKSHOP / MONOREPO · 가상 예시')
+ if(step!==3){
+  const [timeline,before,after,trace]=[
+   [['상품 합계 · 30,000원','배송비 추가 · +3,000원','예상 결제액 · 33,000원'],['30,000 > 30,000','배송비 3,000원'],['30,000 ≥ 30,000','무료 배송'],[['subtotal(items)','31,000원'],['applyCoupon(2000)','29,000원'],['shippingFee(29000)','배송비 3,000원']]],
+   [['추천 후보 · A B C D','첫 세 권 표시 · A B C','A 선택 · 품절로 구매 불가'],['slice(0, 3)','A(품절) · B · C'],['filter → slice','B · C · D'],[['books','A(0) B(3) C(1) D(8)'],['filter(inStock)','B · C · D'],['slice(0, 3)','B · C · D']]],
+   [['180 ms · 달빛 입력','260 ms · 달빛 1권 표시','720 ms · 달 28권으로 덮어씀'],['모든 응답 반영','달 · 28권'],['id === latest.current','달빛 · 1권'],[['++latest.current','요청 #1 · 달'],['검색어 삭제 → ++latest','현재 #2 · 목록 비움'],['1 !== 2 → return','늦은 #1 무시 · 빈 목록 유지']]]
+  ][j]
+  put(box,'h2',['문제 재현','변경 전후 비교','공통 코드의 영향 범위','','함수 실행 순서'][step])
+  const scene=put(box,'div','','scene s'+step)
+  function card(parent,title,body,cls=''){
+   const el=put(parent,'div','','tile '+cls)
+   put(el,'small',title)
+   put(el,'strong',body)
+   return el
+  }
+  if(step===0){
+   timeline.forEach((v,i)=>card(scene,'0'+(i+1),v,i===2?'bad':'').style.setProperty('--delay',i*.55+'s'))
+   put(box,'p',['무료 배송 기준을 충족했는데 3,000원이 더 붙었습니다.','재고가 있는 D는 추천 목록에서 빠졌습니다.','더 늦게 도착한 첫 요청이 최신 결과를 덮었습니다.'][j])
+  }else if(step===1){
+   card(scene,'packages/'+pkg,m[4],'edit')
+   card(scene,'이전 · '+before[0],before[1],'bad')
+   card(scene,'수정 · '+after[0],after[1],'good')
+  }else if(step===2){
+   card(scene,'packages/'+pkg,m[4],'edit')
+   put(scene,'div','','fork').setAttribute('aria-hidden','true')
+   card(scene,m[1],m[0],'good')
+   card(scene,m[3],m[2],'good')
+   put(box,'p',['상세 페이지의 고정 안내는 영향을 받지 않습니다.','검색 결과는 이 필터를 사용하지 않습니다.','두 창은 같은 훅을 쓰지만 요청 번호는 따로 관리합니다.'][j])
+  }else{
+   trace.forEach(([fn,val],i)=>card(scene,(i+1)+' · '+fn,val,i===2?'good':'').style.setProperty('--delay',i*.8+'s'))
+  }
+  const replay=put(box,'button','↻ 다시 재생','replay')
+  replay.hidden=matchMediaSafe()
+  replay.onclick=()=>scene.getAnimations({subtree:true}).forEach(a=>{a.cancel();a.play()})
+  return
+ }
  put(box,'h2','앱 2개 · 공통 패키지 1개 · 서비스 5개')
  const scroll=put(box,'div','','viewport')
  const graph=put(scroll,'div','','graph')
@@ -163,7 +229,7 @@ function stage(j){
    'M'+X+' '+(Y+30)+(x===u?' V'+(V-30):' V'+V+' H'+(U-dir*85))
   const angle=y!==v&&x===u?90:dir>0?0:180
   const end=angle===90?[U,V-30]:[U-dir*85,V]
-  return '<g color="'+colors[k]+'" opacity="'+(step===3&&k===0||[1,2,4].includes(step)&&k!==0?.32:1)+'"><path d="'+path+'" stroke="currentColor" stroke-width="2" fill="none" '+(k===3?'stroke-dasharray="5 4"':'')+'/><path fill="currentColor" transform="translate('+end.join(' ')+') rotate('+angle+')" d="M0 0L-9 -5V5Z"/>'+(matchMediaSafe()?'':'<circle r="4" fill="currentColor"><animateMotion path="'+path+'" dur="1.9s" repeatCount="indefinite"/></circle>')+'</g>'
+  return '<g color="'+colors[k]+'" opacity="1"><path d="'+path+'" stroke="currentColor" stroke-width="2" fill="none" '+(k===3?'stroke-dasharray="5 4"':'')+'/><path fill="currentColor" transform="translate('+end.join(' ')+') rotate('+angle+')" d="M0 0L-9 -5V5Z"/>'+(matchMediaSafe()?'':'<circle r="4" fill="currentColor"><animateMotion path="'+path+'" dur="1.9s" repeatCount="indefinite"/></circle>')+'</g>'
  }).join('')
  const buttons=nodes.map(([x,y,name,path],i)=>{
   const btn=put(graph,'button',name,'unit '+(i===1?'edit':i===7?'topic':''))
@@ -177,7 +243,7 @@ function stage(j){
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
   detail.textContent=nodes[i][1]===2||i===8?nodes[i][3]+' · '+nodes[i][4]:nodes[i][2]+' · '+nodes[i][4]
  }
- select([2,1,0,5,1][step])
+ select(5)
  const legend=put(box,'div','','legend')
  ;['import','HTTP','gRPC','이벤트'].forEach((label,i)=>put(legend,'span','● '+label).style.color=colors[i])
  box.insertBefore(legend,detail)
