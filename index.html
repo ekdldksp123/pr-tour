@@ -16,11 +16,32 @@ h1{line-height:1.35;font-size:clamp(24px,4vw,34px);letter-spacing:-1px}
 pre{background:#143632;color:#bbf6d1;border-radius:12px;padding:20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 footer{margin-top:20px}button:disabled{opacity:.45;cursor:default}
 @media(max-width:640px){nav{grid-template-columns:repeat(3,1fr)}}
-aside{margin-top:24px;border-left:3px solid #57ab88;padding:8px 16px;background:#eff8f2;white-space:pre-line;font-size:15px}button:hover{box-shadow:0 0 0 2px #60ac92}pre{line-height:1.7}</style>
+aside{margin-top:24px;border-left:3px solid #57ab88;padding:8px 16px;background:#eff8f2;white-space:pre-line;font-size:15px}button:hover{box-shadow:0 0 0 2px #60ac92}pre{line-height:1.7}
+body{max-width:1380px;padding:4vh 4vw}
+header{border-bottom:1px solid #ccd7ce;padding-bottom:18px}
+header b{font:700 20px system-ui}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:20px;align-items:start}
+article,section{padding:clamp(18px,2.3vw,36px);border:1px solid #dce3da;background:white;border-radius:20px;min-width:0}
+h1{font-size:clamp(23px,2vw,30px)}
+nav{margin:20px 0}
+h2{font-size:19px;margin:5px 0 18px}
+.map{background:radial-gradient(#d1dfd8 1px,transparent 1px) 0 0/16px 16px #f7faf7;border-radius:14px;padding:22px 10px;text-align:center}
+.pair{display:flex;gap:8px}
+.node{flex:1;min-width:0;overflow-wrap:anywhere;background:white;border:1px solid #bfcfc7;border-radius:10px;padding:10px 4px;font-weight:600;font-size:14px}
+.node span{display:block;font:12px/1.8 monospace;color:#536861}
+.active{border:2px solid #138164;background:#e1f6ed}
+.changed{border-color:#dc803b;background:#fff2e4;color:#963e0a}
+.edge{color:#536861;font-size:13px;padding:6px 0}
+textarea{display:block;width:100%;resize:vertical;border:1px solid #b7cdc3;border-radius:10px;padding:10px;font:inherit;margin:6px 0 12px}
+details{margin:10px 0 20px;background:#f3f8f4;padding:10px;border-radius:10px}
+summary{cursor:pointer;color:#115745}
+footer span,section p{font-size:14px;color:#50665d}
+@media(max-width:850px){main{grid-template-columns:1fr}footer span{display:none}body{padding:18px 4vw}article{min-height:0}header b{font-size:17px}}
+</style>
 <header><b>PR 따라가기 · 가상 서점</b><select aria-label="예시 PR 선택"><option>#42 무료 배송 기준 수정</option><option>#57 품절 도서 제외</option><option>#81 검색 결과 역전 방지</option></select></header>
 <nav aria-label="단계"></nav>
-<article aria-live="polite"></article>
-<footer><button id="prev">← 이전</button><button id="next">다음 →</button></footer>
+<main><article aria-live="polite"></article><section></section></main>
+<footer><button id="prev">← 이전</button><span>← → 방향키로 이동</span><button id="next">다음 →</button></footer>
 <script>
 const tours=[
 [
@@ -53,7 +74,55 @@ const notes=[
 ]
 const get=s=>document.querySelector(s), picker=get('select'),panel=get('article')
 let step=0
+const maps=[
+ ['장바구니','CartSummary','주문서','Checkout','shippingFee','할인 후 금액 ≥ 30,000원','주문 API','최종 금액 재계산','상품 번호 · 수량 전송'],
+ ['홈','Home','도서 상세','BookDetail','recommend','filter(inStock) → slice(0, 3)','추천 API','재고가 포함된 도서 목록','재고 수량 수신'],
+ ['상단 검색','HeaderSearch','검색 시트','SearchSheet','useBookSearch','latest.current · 창별 요청 번호','검색 API','검색어별 도서 목록','검색어 전송']
+]
+const answers=[
+ ['할인 후 정확히 30,000원일 때 무료 배송에서 제외됐습니다.','장바구니와 주문서가 같은 함수를 씁니다. 서버는 이미 30,000원부터 무료입니다.','할인 후 기준 미달로 3,000원입니다.'],
+ ['세 권을 먼저 자르면 품절을 빼고 두 권만 남을 수 있습니다.','검색 결과에는 품절 도서도 표시합니다.','목록을 본 뒤 마지막 재고가 팔릴 수 있습니다.'],
+ ['첫 요청이 늦게 도착해 더 최근 결과를 덮었습니다.','다른 창의 정상 응답도 무효화됩니다.','먼저 요청 번호를 올린 뒤 목록을 비우고 반환합니다.']
+]
+const drafts=tours.map(()=>['','',''])
+function stage(j){
+ const box=get('section'),m=maps[j]
+ box.replaceChildren()
+ function put(parent,tag,text,cls=''){
+  const el=document.createElement(tag)
+  el.textContent=text
+  el.className=cls
+  parent.append(el)
+  return el
+ }
+ if(step===5){
+  put(box,'small','SELF REVIEW')
+  put(box,'h2','연결도를 가렸어요')
+  put(box,'p','먼저 내 말로 설명하고, 궁금한 답만 펼쳐 보세요. 입력한 내용은 새로고침하면 사라집니다.')
+  answers[j].forEach((a,i)=>{
+   const d=put(box,'details','')
+   put(d,'summary',(i+1)+'번 답 보기')
+   put(d,'p',a)
+  })
+  return
+ }
+ put(box,'small','SERVICE MAP')
+ put(box,'h2','화면 2개 · 변경 지점 1개 · API 1개')
+ const map=put(box,'div','','map')
+ const pair=put(map,'div','','pair')
+ function node(parent,n,cls){
+  put(put(parent,'div',m[n],'node '+cls),'span',m[n+1])
+ }
+ for(const n of [0,2])node(pair,n,[0,2].includes(step)?'active':'')
+ put(map,'div','↘　 각각 호출　 ↙','edge')
+ node(map,4,step===4?'active':'changed')
+ put(map,'div',(j===0?'주문서 → 주문 API':j===1?'추천 API → 웹 앱':'웹 앱 → 검색 API')+' · '+m[8],'edge')
+ node(map,6,step===3?'active':'')
+ put(box,'p',['두 화면에서 같은 현상이 나타나는 이유를 찾아보세요.','주황색으로 표시한 공통 코드가 이번 PR에서 바뀝니다.','초록색 두 화면에서 변경 결과를 모두 확인합니다.','화면과 API가 각각 맡는 일을 구분해 보세요.','가운데 함수의 처리 순서와 조건을 확인해 보세요.'][step])
+}
 function render(){
+ const j=picker.selectedIndex
+ stage(j)
  const quiz=step===5, data=tours[picker.selectedIndex][step]
  picker.hidden=quiz
  get('nav').replaceChildren(...['이유','변경','사용처','서비스','함수','설명'].map((label,i)=>{
@@ -64,9 +133,17 @@ function render(){
  return button
  }))
  panel.replaceChildren()
- function add(tag,value){const el=document.createElement(tag);el.textContent=value;panel.append(el)}
+ function add(tag,value){const el=document.createElement(tag);el.textContent=value;panel.append(el);return el}
  add('small','STEP 0'+(step+1)+' / 06')
- if(quiz){add('h1','화면을 가렸어요. 직접 설명해 보세요.');data.forEach((q,i)=>add('p',(i+1)+'. '+q))}
+ if(quiz){add('h1','직접 설명해 보세요')
+ data.forEach((q,i)=>{
+  const label=add('label',(i+1)+'. '+q)
+  const field=document.createElement('textarea')
+  field.rows=2
+  field.value=drafts[j][i]
+  field.oninput=()=>{drafts[j][i]=field.value}
+  label.append(field)
+ })}
  else data.forEach((v,i)=>add(['h1','p','pre'][i],v))
  if(!quiz)add('aside',notes[picker.selectedIndex][step])
  get('#prev').disabled=!step
@@ -75,6 +152,11 @@ function render(){
 picker.onchange=()=>{step=0;render()}
 get('#prev').onclick=()=>{step--;render()}
 get('#next').onclick=()=>{step=(step+1)%6;render()}
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('textarea,select,input')||e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowLeft'&&step)get('#prev').click()
+ if(e.key==='ArrowRight'&&step<5)get('#next').click()
+})
 render()
 </script>
 </html>
